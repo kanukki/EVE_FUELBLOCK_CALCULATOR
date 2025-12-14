@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EVE Online - Hydrogen Fuel Block Ice Calculator</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900">
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useMemo } = React;
+
+        const Calculator = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <rect width="16" height="20" x="4" y="2" rx="2"/>
+                <line x1="8" x2="16" y1="6" y2="6"/>
+                <line x1="16" x2="16" y1="14" y2="14"/>
+                <path d="M16 10h.01"/>
+                <path d="M12 10h.01"/>
+                <path d="M8 10h.01"/>
+                <path d="M12 14h.01"/>
+                <path d="M8 14h.01"/>
+                <path d="M12 18h.01"/>
+                <path d="M8 18h.01"/>
+            </svg>
+        );
+
+        const TrendingDown = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/>
+                <polyline points="16 17 22 17 22 11"/>
+            </svg>
+        );
+
+        const IceFuelCalculator = () => {
+            const [refiningRate, setRefiningRate] = useState(90.6);
+            const [fuelBlockRuns, setFuelBlockRuns] = useState(1);
+            const [spaceType, setSpaceType] = useState('highsec');
+            const [currentStock, setCurrentStock] = useState({
+                heavyWater: 0,
+                liquidOzone: 0,
+                strontiumClathrates: 0,
+                hydrogenIsotopes: 0
+            });
+            const [inventoryText, setInventoryText] = useState('');
+            
+            const parseInventory = (text) => {
+                const newStock = {
+                    heavyWater: 0,
+                    liquidOzone: 0,
+                    strontiumClathrates: 0,
+                    hydrogenIsotopes: 0
+                };
+                
+                const lines = text.split('\n');
+                for (const line of lines) {
+                    const parts = line.split('\t');
+                    if (parts.length >= 2) {
+                        const material = parts[0].trim();
+                        const amountStr = parts[1].trim().replace(/\s/g, '');
+                        const amount = parseInt(amountStr);
+                        
+                        if (!isNaN(amount)) {
+                            if (material === 'Heavy Water') {
+                                newStock.heavyWater = amount;
+                            } else if (material === 'Hydrogen Isotopes') {
+                                newStock.hydrogenIsotopes = amount;
+                            } else if (material === 'Liquid Ozone') {
+                                newStock.liquidOzone = amount;
+                            } else if (material === 'Strontium Clathrates') {
+                                newStock.strontiumClathrates = amount;
+                            }
+                        }
+                    }
+                }
+                
+                setCurrentStock(newStock);
+            };
+            
+            const handleInventoryPaste = (e) => {
+                const text = e.target.value;
+                setInventoryText(text);
+                if (text.trim()) {
+                    parseInventory(text);
+                } else {
+                    setCurrentStock({
+                        heavyWater: 0,
+                        liquidOzone: 0,
+                        strontiumClathrates: 0,
+                        hydrogenIsotopes: 0
+                    });
+                }
+            };
+            
+            const blueprintRequirements = {
+                heavyWater: 170,
+                liquidOzone: 350,
+                strontiumClathrates: 20,
+                hydrogenIsotopes: 450
+            };
+            
+            const iceTypes = {
+                'Glacial Mass': {
+                    heavyWater: 50,
+                    liquidOzone: 25,
+                    strontiumClathrates: 1,
+                    hydrogenIsotopes: 300,
+                    location: 'Highsec'
+                },
+                'Glacial Mass IV-Grade': {
+                    heavyWater: 75,
+                    liquidOzone: 40,
+                    strontiumClathrates: 1,
+                    hydrogenIsotopes: 350,
+                    location: 'Nullsec'
+                },
+                'Dark Glitter': {
+                    heavyWater: 500,
+                    liquidOzone: 1000,
+                    strontiumClathrates: 50,
+                    location: 'All space'
+                },
+                'Gelidus': {
+                    heavyWater: 250,
+                    liquidOzone: 500,
+                    strontiumClathrates: 75,
+                    location: 'All space'
+                },
+                'Glare Crust': {
+                    heavyWater: 1000,
+                    liquidOzone: 500,
+                    strontiumClathrates: 25,
+                    location: 'All space'
+                },
+                'Krystallos': {
+                    heavyWater: 100,
+                    liquidOzone: 250,
+                    strontiumClathrates: 100,
+                    location: 'All space'
+                }
+            };
+            
+            const optimizedResult = useMemo(() => {
+                const refiningMultiplier = refiningRate / 100;
+                const totalRequirements = {
+                    heavyWater: blueprintRequirements.heavyWater * fuelBlockRuns,
+                    liquidOzone: blueprintRequirements.liquidOzone * fuelBlockRuns,
+                    strontiumClathrates: blueprintRequirements.strontiumClathrates * fuelBlockRuns,
+                    hydrogenIsotopes: blueprintRequirements.hydrogenIsotopes * fuelBlockRuns
+                };
+                
+                const neededRequirements = {
+                    heavyWater: Math.max(0, totalRequirements.heavyWater - currentStock.heavyWater),
+                    liquidOzone: Math.max(0, totalRequirements.liquidOzone - currentStock.liquidOzone),
+                    strontiumClathrates: Math.max(0, totalRequirements.strontiumClathrates - currentStock.strontiumClathrates),
+                    hydrogenIsotopes: Math.max(0, totalRequirements.hydrogenIsotopes - currentStock.hydrogenIsotopes)
+                };
+                
+                const strategies = [];
+                const baseIceOptions = spaceType === 'highsec' ? ['Glacial Mass'] : ['Glacial Mass IV-Grade'];
+                
+                baseIceOptions.forEach(baseIce => {
+                    const base = iceTypes[baseIce];
+                    const baseUnits = Math.ceil(neededRequirements.hydrogenIsotopes / (base.hydrogenIsotopes * refiningMultiplier));
+                    
+                    const baseProvides = {
+                        heavyWater: baseUnits * base.heavyWater * refiningMultiplier,
+                        liquidOzone: baseUnits * base.liquidOzone * refiningMultiplier,
+                        strontiumClathrates: baseUnits * base.strontiumClathrates * refiningMultiplier,
+                        hydrogenIsotopes: baseUnits * base.hydrogenIsotopes * refiningMultiplier
+                    };
+                    
+                    const remaining = {
+                        heavyWater: Math.max(0, neededRequirements.heavyWater - baseProvides.heavyWater),
+                        liquidOzone: Math.max(0, neededRequirements.liquidOzone - baseProvides.liquidOzone),
+                        strontiumClathrates: Math.max(0, neededRequirements.strontiumClathrates - baseProvides.strontiumClathrates)
+                    };
+                    
+                    const supplementaryIces = ['Dark Glitter', 'Gelidus', 'Glare Crust', 'Krystallos'];
+                    
+                    supplementaryIces.forEach(suppIce => {
+                        const supp = iceTypes[suppIce];
+                        
+                        const suppUnits = Math.max(
+                            Math.ceil(remaining.heavyWater / (supp.heavyWater * refiningMultiplier)),
+                            Math.ceil(remaining.liquidOzone / (supp.liquidOzone * refiningMultiplier)),
+                            Math.ceil(remaining.strontiumClathrates / (supp.strontiumClathrates * refiningMultiplier))
+                        );
+                        
+                        const suppProvides = {
+                            heavyWater: suppUnits * supp.heavyWater * refiningMultiplier,
+                            liquidOzone: suppUnits * supp.liquidOzone * refiningMultiplier,
+                            strontiumClathrates: suppUnits * supp.strontiumClathrates * refiningMultiplier
+                        };
+                        
+                        const totalProvides = {
+                            heavyWater: baseProvides.heavyWater + suppProvides.heavyWater + currentStock.heavyWater,
+                            liquidOzone: baseProvides.liquidOzone + suppProvides.liquidOzone + currentStock.liquidOzone,
+                            strontiumClathrates: baseProvides.strontiumClathrates + suppProvides.strontiumClathrates + currentStock.strontiumClathrates,
+                            hydrogenIsotopes: baseProvides.hydrogenIsotopes + currentStock.hydrogenIsotopes
+                        };
+                        
+                        const surplus = {
+                            heavyWater: totalProvides.heavyWater - totalRequirements.heavyWater,
+                            liquidOzone: totalProvides.liquidOzone - totalRequirements.liquidOzone,
+                            strontiumClathrates: totalProvides.strontiumClathrates - totalRequirements.strontiumClathrates,
+                            hydrogenIsotopes: totalProvides.hydrogenIsotopes - totalRequirements.hydrogenIsotopes
+                        };
+                        
+                        const totalWaste = Object.values(surplus).reduce((sum, val) => sum + Math.max(0, val), 0);
+                        const totalUnits = baseUnits + suppUnits;
+                        
+                        strategies.push({
+                            combination: suppUnits > 0 ? `${baseUnits}× ${baseIce} + ${suppUnits}× ${suppIce}` : `${baseUnits}× ${baseIce}`,
+                            iceTypes: suppUnits > 0 ? [
+                                { name: baseIce, units: baseUnits },
+                                { name: suppIce, units: suppUnits }
+                            ] : [{ name: baseIce, units: baseUnits }],
+                            totalUnits,
+                            totalWaste,
+                            provides: totalProvides,
+                            surplus,
+                            meetsRequirements: Object.entries(totalRequirements).every(([key, val]) => totalProvides[key] >= val)
+                        });
+                    });
+                    
+                    if (baseUnits > 0) {
+                        const totalProvides = {
+                            heavyWater: baseProvides.heavyWater + currentStock.heavyWater,
+                            liquidOzone: baseProvides.liquidOzone + currentStock.liquidOzone,
+                            strontiumClathrates: baseProvides.strontiumClathrates + currentStock.strontiumClathrates,
+                            hydrogenIsotopes: baseProvides.hydrogenIsotopes + currentStock.hydrogenIsotopes
+                        };
+                        
+                        const surplus = {
+                            heavyWater: totalProvides.heavyWater - totalRequirements.heavyWater,
+                            liquidOzone: totalProvides.liquidOzone - totalRequirements.liquidOzone,
+                            strontiumClathrates: totalProvides.strontiumClathrates - totalRequirements.strontiumClathrates,
+                            hydrogenIsotopes: totalProvides.hydrogenIsotopes - totalRequirements.hydrogenIsotopes
+                        };
+                        
+                        const meetsRequirements = Object.entries(totalRequirements).every(([key, val]) => totalProvides[key] >= val);
+                        
+                        if (meetsRequirements) {
+                            const totalWaste = Object.values(surplus).reduce((sum, val) => sum + Math.max(0, val), 0);
+                            
+                            strategies.push({
+                                combination: `${baseUnits}× ${baseIce}`,
+                                iceTypes: [{ name: baseIce, units: baseUnits }],
+                                totalUnits: baseUnits,
+                                totalWaste,
+                                provides: totalProvides,
+                                surplus,
+                                meetsRequirements: true
+                            });
+                        }
+                    }
+                });
+                
+                const validStrategies = strategies.filter(s => s.meetsRequirements);
+                validStrategies.sort((a, b) => {
+                    if (a.totalUnits !== b.totalUnits) return a.totalUnits - b.totalUnits;
+                    return a.totalWaste - b.totalWaste;
+                });
+                
+                return {
+                    optimal: validStrategies[0],
+                    alternatives: validStrategies.slice(1, 4),
+                    totalRequirements,
+                    neededRequirements
+                };
+            }, [refiningRate, fuelBlockRuns, currentStock, spaceType]);
+            
+            const calculateIceNeeded = (iceName) => {
+                const ice = iceTypes[iceName];
+                const refiningMultiplier = refiningRate / 100;
+                const totalRequirements = optimizedResult.totalRequirements;
+                const neededRequirements = optimizedResult.neededRequirements;
+                
+                const iceNeeded = {
+                    heavyWater: neededRequirements.heavyWater / (ice.heavyWater * refiningMultiplier),
+                    liquidOzone: neededRequirements.liquidOzone / (ice.liquidOzone * refiningMultiplier),
+                    strontiumClathrates: neededRequirements.strontiumClathrates / (ice.strontiumClathrates * refiningMultiplier)
+                };
+                
+                if (ice.hydrogenIsotopes) {
+                    iceNeeded.hydrogenIsotopes = neededRequirements.hydrogenIsotopes / (ice.hydrogenIsotopes * refiningMultiplier);
+                } else {
+                    iceNeeded.hydrogenIsotopes = null;
+                }
+                
+                const validNeeds = Object.values(iceNeeded).filter(v => v !== null);
+                const maxNeeded = Math.max(...validNeeds);
+                
+                const actualYields = {
+                    heavyWater: maxNeeded * ice.heavyWater * refiningMultiplier,
+                    liquidOzone: maxNeeded * ice.liquidOzone * refiningMultiplier,
+                    strontiumClathrates: maxNeeded * ice.strontiumClathrates * refiningMultiplier,
+                    hydrogenIsotopes: ice.hydrogenIsotopes ? maxNeeded * ice.hydrogenIsotopes * refiningMultiplier : 0
+                };
+                
+                const surplus = {
+                    heavyWater: (actualYields.heavyWater + currentStock.heavyWater) - totalRequirements.heavyWater,
+                    liquidOzone: (actualYields.liquidOzone + currentStock.liquidOzone) - totalRequirements.liquidOzone,
+                    strontiumClathrates: (actualYields.strontiumClathrates + currentStock.strontiumClathrates) - totalRequirements.strontiumClathrates,
+                    hydrogenIsotopes: ice.hydrogenIsotopes ? (actualYields.hydrogenIsotopes + currentStock.hydrogenIsotopes) - totalRequirements.hydrogenIsotopes : null
+                };
+                
+                let limitingMaterial = '';
+                Object.entries(iceNeeded).forEach(([material, needed]) => {
+                    if (needed === maxNeeded && needed !== null) {
+                        limitingMaterial = material.replace(/([A-Z])/g, ' $1').trim();
+                    }
+                });
+                
+                return {
+                    iceNeeded: Math.ceil(maxNeeded),
+                    limitingMaterial,
+                    surplus,
+                    actualYields,
+                    iceNeededBreakdown: iceNeeded,
+                    neededRequirements
+                };
+            };
+            
+            return (
+                <div className="w-full max-w-6xl mx-auto p-6 bg-gray-900 text-gray-100">
+                    <div className="mb-6">
+                        <div className="flex items-center gap-2 mb-4">
+                            <Calculator className="w-8 h-8 text-blue-400" />
+                            <h1 className="text-3xl font-bold">EVE Online: Minmatar Ice for Hydrogen Fuel Blocks</h1>
+                        </div>
+                        
+                        <div className="bg-gray-800 p-4 rounded-lg mb-4">
+                            <h2 className="text-xl font-semibold mb-3">Configuration</h2>
+                            
+                            <div className="mb-4">
+                                <label className="block text-sm mb-2">Space Type</label>
+                                <div className="flex gap-4">
+                                    <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                            type="radio"
+                                            name="spaceType"
+                                            value="highsec"
+                                            checked={spaceType === 'highsec'}
+                                            onChange={(e) => setSpaceType(e.target.value)}
+                                            className="w-4 h-4"
+                                        />
+                                        <span className="text-base">High Sec (Glacial Mass)</span>
+                                    </label>
+                                    <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                            type="radio"
+                                            name="spaceType"
+                                            value="nullsec"
+                                            checked={spaceType === 'nullsec'}
+                                            onChange={(e) => setSpaceType(e.target.value)}
+                                            className="w-4 h-4"
+                                        />
+                                        <span className="text-base">Null Sec (Glacial Mass IV-Grade)</span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm mb-1">Refining Rate (%)</label>
+                                    <input
+                                        type="number"
+                                        value={refiningRate}
+                                        onChange={(e) => setRefiningRate(parseFloat(e.target.value))}
+                                        step="0.1"
+                                        className="w-full px-3 py-2 bg-gray-700 rounded border border-gray-600"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm mb-1">Blueprint Runs (40 blocks each)</label>
+                                    <input
+                                        type="number"
+                                        value={fuelBlockRuns}
+                                        onChange={(e) => setFuelBlockRuns(parseInt(e.target.value))}
+                                        min="1"
+                                        className="w-full px-3 py-2 bg-gray-700 rounded border border-gray-600"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-gray-800 p-4 rounded-lg mb-4">
+                            <h2 className="text-xl font-semibold mb-3">Current Stock</h2>
+                            <p className="text-sm text-gray-400 mb-2">Paste your inventory from EVE Online (Ctrl+C from inventory, then Ctrl+V here)</p>
+                            <textarea
+                                value={inventoryText}
+                                onChange={handleInventoryPaste}
+                                placeholder={`Paste inventory here, e.g.:
+Heavy Water\t61 289\tIce Product\tMaterial\t24 515,60 m3\tNone\t6 668 856,09 ISK
+Hydrogen Isotopes\t21 556\tIce Product\tMaterial\t646,68 m3\tNone\t16 542 505,52 ISK`}
+                                className="w-full px-3 py-2 bg-gray-700 rounded border border-gray-600 font-mono text-sm h-24"
+                            />
+                            <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+                                <div className="bg-gray-700 p-2 rounded">
+                                    <div className="text-xs text-gray-400">Heavy Water</div>
+                                    <div className="text-lg font-bold text-green-400">{currentStock.heavyWater.toLocaleString()}</div>
+                                </div>
+                                <div className="bg-gray-700 p-2 rounded">
+                                    <div className="text-xs text-gray-400">Liquid Ozone</div>
+                                    <div className="text-lg font-bold text-green-400">{currentStock.liquidOzone.toLocaleString()}</div>
+                                </div>
+                                <div className="bg-gray-700 p-2 rounded">
+                                    <div className="text-xs text-gray-400">Strontium Clathrates</div>
+                                    <div className="text-lg font-bold text-green-400">{currentStock.strontiumClathrates.toLocaleString()}</div>
+                                </div>
+                                <div className="bg-gray-700 p-2 rounded">
+                                    <div className="text-xs text-gray-400">Hydrogen Isotopes</div>
+                                    <div className="text-lg font-bold text-green-400">{currentStock.hydrogenIsotopes.toLocaleString()}</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-gray-800 p-4 rounded-lg mb-4">
+                            <h2 className="text-xl font-semibold mb-3">Blueprint Requirements</h2>
+                            <p className="text-sm text-gray-400 mb-2">Per {fuelBlockRuns} run(s) = {fuelBlockRuns * 40} Hydrogen Fuel Blocks</p>
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                <div className="bg-gray-700 p-3 rounded">
+                                    <div className="text-xs text-gray-400">Heavy Water</div>
+                                    <div className="text-lg font-bold">{optimizedResult.totalRequirements.heavyWater}</div>
+                                    {optimizedResult.neededRequirements.heavyWater < optimizedResult.totalRequirements.heavyWater && (
+                                        <div className="text-xs text-yellow-400 mt-1">
+                                            Need: {optimizedResult.neededRequirements.heavyWater.toFixed(0)}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="bg-gray-700 p-3 rounded">
+                                    <div className="text-xs text-gray-400">Liquid Ozone</div>
+                                    <div className="text-lg font-bold">{optimizedResult.totalRequirements.liquidOzone}</div>
+                                    {optimizedResult.neededRequirements.liquidOzone < optimizedResult.totalRequirements.liquidOzone && (
+                                        <div className="text-xs text-yellow-400 mt-1">
+                                            Need: {optimizedResult.neededRequirements.liquidOzone.toFixed(0)}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="bg-gray-700 p-3 rounded">
+                                    <div className="text-xs text-gray-400">Strontium Clathrates</div>
+                                    <div className="text-lg font-bold">{optimizedResult.totalRequirements.strontiumClathrates}</div>
+                                    {optimizedResult.neededRequirements.strontiumClathrates < optimizedResult.totalRequirements.strontiumClathrates && (
+                                        <div className="text-xs text-yellow-400 mt-1">
+                                            Need: {optimizedResult.neededRequirements.strontiumClathrates.toFixed(0)}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="bg-gray-700 p-3 rounded">
+                                    <div className="text-xs text-gray-400">Hydrogen Isotopes</div>
+                                    <div className="text-lg font-bold">{optimizedResult.totalRequirements.hydrogenIsotopes}</div>
+                                    {optimizedResult.neededRequirements.hydrogenIsotopes < optimizedResult.totalRequirements.hydrogenIsotopes && (
+                                        <div className="text-xs text-yellow-400 mt-1">
+                                            Need: {optimizedResult.neededRequirements.hydrogenIsotopes.toFixed(0)}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {optimizedResult.optimal && (
+                        <div className="mb-6">
+                            <div className="flex items-center gap-2 mb-4">
+                                <TrendingDown className="w-6 h-6 text-green-400" />
+                                <h2 className="text-2xl font-bold">Optimal Mining Strategy</h2>
+                            </div>
+                            
+                            <div className="bg-gradient-to-r from-green-900 to-green-800 p-6 rounded-lg mb-4">
+                                <div className="flex justify-between items-start mb-4">
+                                    <div>
+                                        <h3 className="text-2xl font-bold text-green-300 mb-2">{optimizedResult.optimal.combination}</h3>
+                                        <p className="text-sm text-gray-300">
+                                            Most efficient combination for {spaceType === 'highsec' ? 'High Sec' : 'Null Sec'} - mine only {optimizedResult.optimal.totalUnits} total units
+                                        </p>
+                                    </div>
+                                    <div className="text-right">
+                                        <div className="text-3xl font-bold text-white">{optimizedResult.optimal.totalUnits}</div>
+                                        <div className="text-sm text-gray-300">Total Ice Units</div>
+                                    </div>
+                                </div>
+                                
+                                <div className="grid md:grid-cols-2 gap-4 mb-4">
+                                    {optimizedResult.optimal.iceTypes.map(ice => (
+                                        <div key={ice.name} className="bg-gray-900 bg-opacity-50 p-4 rounded">
+                                            <div className="text-lg font-bold text-white mb-1">{ice.units}× {ice.name}</div>
+                                            <div className="text-sm text-gray-300">{iceTypes[ice.name].location}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                                
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+                                    <div className={`p-3 rounded ${optimizedResult.optimal.surplus.heavyWater >= 0 ? 'bg-green-900 bg-opacity-50' : 'bg-red-900 bg-opacity-50'}`}>
+                                        <div className="text-xs text-gray-300">Heavy Water</div>
+                                        <div className="font-bold text-lg">{optimizedResult.optimal.provides.heavyWater.toFixed(0)}</div>
+                                        <div className="text-xs">{optimizedResult.optimal.surplus.heavyWater >= 0 ? '+' : ''}{optimizedResult.optimal.surplus.heavyWater.toFixed(0)} surplus</div>
+                                    </div>
+                                    <div className={`p-3 rounded ${optimizedResult.optimal.surplus.liquidOzone >= 0 ? 'bg-green-900 bg-opacity-50' : 'bg-red-900 bg-opacity-50'}`}>
+                                        <div className="text-xs text-gray-300">Liquid Ozone</div>
+                                        <div className="font-bold text-lg">{optimizedResult.optimal.provides.liquidOzone.toFixed(0)}</div>
+                                        <div className="text-xs">{optimizedResult.optimal.surplus.liquidOzone >= 0 ? '+' : ''}{optimizedResult.optimal.surplus.liquidOzone.toFixed(0)} surplus</div>
+                                    </div>
+                                    <div className={`p-3 rounded ${optimizedResult.optimal.surplus.strontiumClathrates >= 0 ? 'bg-green-900 bg-opacity-50' : 'bg-red-900 bg-opacity-50'}`}>
+                                        <div className="text-xs text-gray-300">Strontium Clathrates</div>
+                                        <div className="font-bold text-lg">{optimizedResult.optimal.provides.strontiumClathrates.toFixed(0)}</div>
+                                        <div className="text-xs">{optimizedResult.optimal.surplus.strontiumClathrates >= 0 ? '+' : ''}{optimizedResult.optimal.surplus.strontiumClathrates.toFixed(0)} surplus</div>
+                                    </div>
+                                    <div className={`p-3 rounded ${optimizedResult.optimal.surplus.hydrogenIsotopes >= 0 ? 'bg-green-900 bg-opacity-50' : 'bg-red-900 bg-opacity-50'}`}>
+                                        <div className="text-
